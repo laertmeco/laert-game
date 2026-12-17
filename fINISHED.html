@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laert Game — Gamified LP Vault</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Space Grotesk for crisp gaming dashboard typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    },
+                    colors: {
+                        vault: {
+                            950: '#090b10',
+                            900: '#0f131c',
+                            850: '#151b28',
+                            800: '#1c2435',
+                            700: '#2a354d',
+                        },
+                        gold: {
+                            300: '#fde047',
+                            400: '#facc15',
+                            500: '#eab308',
+                            600: '#ca8a04',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 4s ease-in-out infinite',
+                        'shimmer': 'shimmer 2.5s linear infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-6px)' },
+                        },
+                        shimmer: {
+                            '0%': { backgroundPosition: '-200% 0' },
+                            '100%': { backgroundPosition: '200% 0' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090b10;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(250, 204, 21, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.05) 0%, transparent 45%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glowing LP Score Effect */
+        .lp-glow {
+            text-shadow: 0 0 24px rgba(250, 204, 21, 0.45), 0 0 48px rgba(234, 179, 8, 0.25);
+        }
+
+        /* Coin Pop Floating Animation */
+        @keyframes coinPopUp {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, 20px) scale(0.5) rotate(-10deg);
+            }
+            20% {
+                opacity: 1;
+                transform: translate(-50%, -25px) scale(1.25) rotate(6deg);
+            }
+            75% {
+                opacity: 1;
+                transform: translate(-50%, -85px) scale(1.05) rotate(0deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -130px) scale(0.85);
+            }
+        }
+
+        .coin-pop-active {
+            animation: coinPopUp 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Confetti Particle Animation */
+        @keyframes particleBurst {
+            0% {
+                opacity: 1;
+                transform: translate(0, 0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(var(--tx), var(--ty)) scale(0.2) rotate(var(--rot));
+            }
+        }
+
+        .particle {
+            animation: particleBurst 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Thinking Dots */
+        @keyframes bounceDot {
+            0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+            40% { transform: translateY(-6px); opacity: 1; }
+        }
+        .dot-1 { animation: bounceDot 1.2s infinite ease-in-out 0s; }
+        .dot-2 { animation: bounceDot 1.2s infinite ease-in-out 0.15s; }
+        .dot-3 { animation: bounceDot 1.2s infinite ease-in-out 0.3s; }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f131c;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a354d;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3b4b6b;
+        }
+
+        /* Smooth Active Tasks changes without reserving empty vertical space. */
+        #pendingTasksList { height: auto; min-height: 0; }
+        .active-task-row {
+            transform-origin: center;
+            will-change: transform, opacity;
+        }
+        .active-task-row.task-entering {
+            animation: activeTaskEnter 300ms cubic-bezier(.2,.8,.2,1) both;
+        }
+        .active-task-row.task-leaving {
+            animation: activeTaskLeave 190ms cubic-bezier(.4,0,1,1) both;
+            pointer-events: none;
+        }
+        @keyframes activeTaskEnter {
+            from { opacity: 0; transform: translateY(-9px) scale(.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes activeTaskLeave {
+            to { opacity: 0; transform: translateY(-5px) scale(.985); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .active-task-row.task-entering, .active-task-row.task-leaving { animation-duration: 1ms; }
+        }
+
+        /* Card glass border */
+        .vault-card {
+            background: linear-gradient(145deg, rgba(21, 27, 40, 0.9), rgba(15, 19, 28, 0.95));
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-gold-400/30 selection:text-gold-200">
+
+    <!-- Floating Coin Pop Overlay Container -->
+    <div id="popLayer" class="pointer-events-none fixed inset-0 z-50 overflow-hidden"></div>
+
+    <!-- Custom Toast Notification (No alert/confirm used) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div id="toastInner" class="vault-card px-4 py-3 rounded-2xl flex items-center gap-3 border-gold-400/30 shadow-2xl">
+            <span id="toastIcon" class="text-xl">✨</span>
+            <p id="toastMessage" class="text-sm font-medium text-slate-100"></p>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
+
+        <!-- 1. HEADER & BRANDING -->
+        <header class="vault-card rounded-3xl p-5 sm:p-7 relative overflow-hidden">
+            <!-- Subtle Golden Corner Ambient Light -->
+            <div class="absolute -top-16 -right-16 w-56 h-56 bg-gold-400/10 rounded-full blur-3xl pointer-events-none"></div>
+            
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+                <!-- Brand Identity with Custom Golden LP Coin SVG -->
+                <div class="flex items-center gap-4">
+                    <div class="relative shrink-0 animate-float">
+                        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-[0_0_18px_rgba(250,204,21,0.45)]">
+                            <defs>
+                                <linearGradient id="coinOuter" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#FEF08A"/>
+                                    <stop offset="0.45" stop-color="#FACC15"/>
+                                    <stop offset="1" stop-color="#B45309"/>
+                                </linearGradient>
+                                <linearGradient id="coinInner" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#F59E0B"/>
+                                    <stop offset="0.5" stop-color="#EAB308"/>
+                                    <stop offset="1" stop-color="#78350F"/>
+                                </linearGradient>
+                            </defs>
+                            <!-- Outer Coin Rim -->
+                            <circle cx="32" cy="32" r="29" fill="url(#coinOuter)" stroke="#FEF9C3" stroke-width="2"/>
+                            <!-- Beveled Inner Ring -->
+                            <circle cx="32" cy="32" r="23" fill="url(#coinInner)" stroke="#FDE047" stroke-width="1.5" stroke-dasharray="3 2"/>
+                            <!-- Gloss Highlight -->
+                            <path d="M16 24C19 16 26 12 34 13" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round"/>
+                            <!-- LP Typography -->
+                            <text x="32" y="39" text-anchor="middle" fill="#451A03" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="22" letter-spacing="-0.5">LP</text>
+                            <text x="32" y="38" text-anchor="middle" fill="#FEF9C3" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="22" letter-spacing="-0.5">LP</text>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2.5 flex-wrap">
+                            <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                                Laert Game
+                            </h1>
+                            <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                                <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                <span id="syncText">Connecting Vault...</span>
+                            </span>
+                        </div>
+                        <p class="text-slate-400 text-sm mt-1">
+                            Complete tasks. Let the AI Helper judge your effort. Compound your <span class="text-gold-300 font-medium">LP</span> forever.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Total Compounding LP Score & Rank Display -->
+                <div class="flex items-center justify-between md:justify-end gap-5 bg-vault-950/70 border border-white/5 rounded-2xl px-5 py-3.5">
+                    <div class="text-left md:text-right">
+                        <div class="text-[11px] uppercase tracking-widest text-slate-400 font-semibold">Total Compounding LP</div>
+                        <div class="flex items-baseline gap-1.5 md:justify-end">
+                            <span id="totalLpScore" class="font-display text-4xl sm:text-5xl font-bold text-gold-400 lp-glow tabular-nums transition-transform duration-300">0</span>
+                            <span class="font-display text-lg font-bold text-gold-300/80">LP</span>
+                        </div>
+                    </div>
+                    <div class="h-12 w-px bg-white/10"></div>
+                    <div class="min-w-[125px]">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="rankLevel" class="text-xs font-bold uppercase tracking-wider text-sky-300">LVL 1</span>
+                            <span id="rankNextText" class="text-[10px] text-slate-400 tabular-nums">0/10 LP</span>
+                        </div>
+                        <div id="rankTitle" class="font-display text-sm sm:text-base font-bold text-white mt-0.5 truncate">Rookie Spark</div>
+                        <div class="w-full h-1.5 bg-vault-800 rounded-full mt-2 overflow-hidden">
+                            <div id="rankProgressBar" class="h-full bg-gradient-to-r from-gold-500 to-amber-300 rounded-full transition-all duration-700" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 2. MAIN WORKSPACE: TASK INPUT + AI HELPER -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Add & Complete Task Interface -->
+            <section class="lg:col-span-7 vault-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-5">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-gold-400/15 text-gold-300 text-xs">📝</span>
+                            Add Task to Your List
+                        </h2>
+                        <span class="text-xs text-slate-400">Personal AI-style evaluator: 1–3 LP</span>
+                    </div>
+
+                    <form id="taskForm" class="space-y-4">
+                        <div class="relative">
+                            <textarea 
+                                id="taskInput" 
+                                rows="2"
+                                maxlength="220"
+                                placeholder=""
+                                class="w-full rounded-2xl bg-vault-950/90 border border-white/10 focus:border-gold-400/60 focus:ring-2 focus:ring-gold-400/20 text-slate-100 placeholder-slate-500 p-4 text-sm sm:text-base outline-none transition-all resize-none"
+                                required
+                            ></textarea>
+                            <span id="charCount" class="absolute bottom-3 right-3 text-[11px] text-slate-500 tabular-nums">0/220</span>
+                        </div>
+
+                        <!-- Manual LP Selector (replaces example chips) -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-medium text-slate-400 mr-1">LP:</span>
+                            <button type="button" data-manual-lp="auto" class="manual-lp-btn text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all bg-sky-500/20 text-sky-300 border-sky-400/40">
+                                Auto (AI)
+                            </button>
+                            <button type="button" data-manual-lp="1" class="manual-lp-btn text-xs font-semibold px-3.5 py-1.5 rounded-xl border transition-all bg-vault-800/80 hover:bg-emerald-500/15 text-slate-300 border-white/5">
+                                1 LP
+                            </button>
+                            <button type="button" data-manual-lp="2" class="manual-lp-btn text-xs font-semibold px-3.5 py-1.5 rounded-xl border transition-all bg-vault-800/80 hover:bg-sky-500/15 text-slate-300 border-white/5">
+                                2 LP
+                            </button>
+                            <button type="button" data-manual-lp="3" class="manual-lp-btn text-xs font-semibold px-3.5 py-1.5 rounded-xl border transition-all bg-vault-800/80 hover:bg-gold-400/15 text-slate-300 border-white/5">
+                                3 LP
+                            </button>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button 
+                            type="submit" 
+                            id="submitBtn"
+                            class="w-full py-3.5 px-6 rounded-2xl font-display font-bold text-vault-950 bg-gradient-to-r from-gold-300 via-gold-400 to-amber-500 hover:from-gold-200 hover:to-amber-400 active:scale-[0.985] shadow-[0_8px_24px_-6px_rgba(250,204,21,0.5)] transition-all flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                            <svg id="submitIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            <span id="submitBtnText">Add Task</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Pending Tasks Queue (with 1-3 LP badge on the LEFT of each task) -->
+                <div class="pt-4 border-t border-white/5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                            <span>Active Tasks</span>
+                            <span id="pendingCountBadge" class="px-2 py-0.5 rounded-full bg-vault-800 text-gold-300 text-[10px] tabular-nums">0</span>
+                        </h3>
+                        <span class="text-[11px] text-slate-500">Click "Complete" to claim LP</span>
+                    </div>
+                    <div id="pendingTasksList" class="space-y-2.5 min-h-0 pr-1">
+                        <!-- Dynamically populated -->
+                    </div>
+                </div>
+
+                <!-- Scoring Tier Legend -->
+                <div class="grid grid-cols-3 gap-2.5 pt-2 border-t border-white/5">
+                    <div class="rounded-xl bg-vault-950/60 border border-emerald-500/15 p-2.5 text-center">
+                        <div class="text-xs font-bold text-emerald-300">1 LP</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Easy / Quick</div>
+                    </div>
+                    <div class="rounded-xl bg-vault-950/60 border border-sky-500/15 p-2.5 text-center">
+                        <div class="text-xs font-bold text-sky-300">2 LP</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Normal Focus</div>
+                    </div>
+                    <div class="rounded-xl bg-vault-950/60 border border-gold-400/20 p-2.5 text-center">
+                        <div class="text-xs font-bold text-gold-300">3 LP</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Hard / High Effort</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: AI Helper Evaluator Card -->
+            <aside class="lg:col-span-5 vault-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
+                <!-- Soft radial aura behind AI avatar -->
+                <div class="absolute -top-10 -left-10 w-44 h-44 bg-sky-400/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                <div>
+                    <!-- AI Helper Header -->
+                    <div class="flex items-center gap-3.5 mb-4 relative z-10">
+                        <div id="aiAvatarRing" class="relative w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center shrink-0 transition-all duration-300">
+                            <!-- Cute AI Helper Bot SVG -->
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="4" y="6" width="16" height="12" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
+                                <path d="M12 3V6" stroke="#facc15" stroke-width="1.8" stroke-linecap="round"/>
+                                <circle cx="12" cy="2.5" r="1.5" fill="#facc15"/>
+                                <circle id="botEyeLeft" cx="9" cy="11.5" r="1.5" fill="#7dd3fc"/>
+                                <circle id="botEyeRight" cx="15" cy="11.5" r="1.5" fill="#7dd3fc"/>
+                                <path d="M9.5 15C10.5 15.8 13.5 15.8 14.5 15" stroke="#facc15" stroke-width="1.6" stroke-linecap="round"/>
+                            </svg>
+                            <span id="aiStatusPing" class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-vault-900"></span>
+                        </div>
+                        <div>
+                            <h2 class="font-display text-lg font-bold text-white leading-tight">AI Helper</h2>
+                            <p id="aiStatusLabel" class="text-xs text-sky-300 font-medium">Ready to analyze your task</p>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Evaluation Speech Bubble -->
+                    <div id="aiBubble" class="rounded-2xl bg-vault-950/80 border border-white/10 p-4 min-h-[145px] flex flex-col justify-center transition-all duration-300">
+                        <!-- Idle State -->
+                        <div id="aiIdleState" class="space-y-2 text-sm text-slate-300 leading-relaxed">
+                            <p>Hey Laert! I weigh the effort, focus, challenge, and time involved — not just the task wording. I can also learn from your corrections.</p>
+                            <p class="text-slate-400 text-xs">I strictly award <strong class="text-emerald-300">1 LP</strong> (easy), <strong class="text-sky-300">2 LP</strong> (normal), or <strong class="text-gold-300">3 LP</strong> (hard) and lock it into your permanent vault forever.</p>
+                        </div>
+
+                        <!-- Thinking State (hidden by default) -->
+                        <div id="aiThinkingState" class="hidden flex-col items-center justify-center text-center py-4 space-y-3">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-gold-400 dot-1"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 dot-2"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-gold-400 dot-3"></span>
+                            </div>
+                            <p class="text-sm font-medium text-sky-200">Thinking & analyzing task effort...</p>
+                            <p class="text-xs text-slate-400">Weighing difficulty, focus, and time investment</p>
+                        </div>
+
+                        <!-- Result State (hidden by default) -->
+                        <div id="aiResultState" class="hidden space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span id="aiVerdictBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gold-400/20 text-gold-300 border border-gold-400/30">
+                                    +2 LP Awarded
+                                </span>
+                                <span id="aiDifficultyLabel" class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Normal Task</span>
+                            </div>
+                            <p id="aiReasoningText" class="text-sm text-slate-100 leading-relaxed"></p>
+                            <div class="pt-2 border-t border-white/5 text-[11px] text-slate-400 flex items-center gap-1.5">
+                                <span class="text-gold-300">Task:</span>
+                                <span id="aiEvaluatedTaskName" class="truncate text-slate-300 font-medium"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Personal learning controls -->
+                <div class="mt-4 rounded-2xl border border-sky-400/15 bg-vault-950/55 p-3 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-semibold text-white">Teach your AI</p>
+                            <p class="text-[11px] text-slate-400">Correct its latest rating; your preference is saved on this device.</p>
+                        </div>
+                        <span id="aiLearnCount" class="text-[10px] text-sky-300">0 learned examples</span>
+                    </div>
+                    <div id="aiFeedback" class="hidden flex-wrap gap-2">
+                        <span class="w-full text-[11px] text-slate-300">Was the last rating fair?</span>
+                        <button type="button" data-correct-lp="1" class="rounded-lg border border-emerald-400/30 px-3 py-1.5 text-xs text-emerald-300 hover:bg-emerald-400/10">Should be 1 LP</button>
+                        <button type="button" data-correct-lp="2" class="rounded-lg border border-sky-400/30 px-3 py-1.5 text-xs text-sky-300 hover:bg-sky-400/10">Should be 2 LP</button>
+                        <button type="button" data-correct-lp="3" class="rounded-lg border border-gold-400/30 px-3 py-1.5 text-xs text-gold-300 hover:bg-gold-400/10">Should be 3 LP</button>
+                    </div>
+                    <div class="border-t border-white/5 pt-3 space-y-2">
+                        <p class="text-xs font-semibold text-white">Talk to AI Helper</p>
+                        <div id="aiChatLog" class="max-h-36 overflow-y-auto space-y-2 text-xs" aria-live="polite">
+                            <div class="rounded-xl bg-slate-800/70 p-2.5 text-slate-300">Ask me how I rate tasks, or tell me why a task deserves more or fewer LP.</div>
+                        </div>
+                        <form id="aiChatForm" class="flex flex-wrap gap-2">
+                            <input id="aiChatInput" maxlength="240" autocomplete="off" class="min-w-0 flex-1 basis-32 rounded-xl border border-white/10 bg-vault-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 outline-none focus:border-sky-400/50" placeholder="Talk to your AI..." aria-label="Message AI Helper">
+                            <select id="aiVoiceLanguage" aria-label="Voice language" class="rounded-xl border border-white/10 bg-vault-900 px-2 py-2 text-xs text-slate-300"><option value="sq-AL">Shqip</option><option value="en-US">English</option></select>
+                            <button id="aiVoiceBtn" type="button" title="Speak to AI Helper" aria-label="Speak to AI Helper" class="rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2 text-sm text-sky-200 hover:bg-sky-500/25">🎙️</button>
+                            <button id="aiVoiceStopBtn" type="button" title="Stop listening" class="hidden rounded-xl border border-rose-400/30 bg-rose-500/15 px-3 py-2 text-xs text-rose-200">Stop</button>
+                            <button class="rounded-xl bg-sky-500/20 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/30" type="submit">Send</button>
+                        </form>
+                        <p id="aiVoiceStatus" class="text-[10px] text-slate-500" aria-live="polite">Tap the microphone to speak in Albanian or English. Allow microphone access once when your browser asks.</p>
+                    </div>
+                </div>
+
+                <!-- Footer Tip -->
+                <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Personalized LP Intelligence</span>
+                    <span class="text-gold-300/90 font-medium">Fair & Consistent</span>
+                </div>
+            </aside>
+        </div>
+
+        <!-- DAILY ROUTINE: templates repeat every local calendar day -->
+        <section class="vault-card rounded-3xl p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="font-display text-xl font-bold text-white">＋ Daily Routine</h2>
+                    <p class="text-xs text-slate-400 mt-1">Build your recurring tasks, reorder them, and complete them each day; tomorrow starts fresh.</p>
+                </div>
+                <span id="routineProgress" class="text-xs font-semibold text-gold-300">0 / 0 completed today</span>
+            </div>
+            <form id="routineForm" class="flex flex-col sm:flex-row gap-2">
+                <input id="routineInput" maxlength="120" required placeholder="Add a routine task (e.g. Fix my bed)" class="min-w-0 flex-1 rounded-xl bg-vault-950 border border-white/10 px-4 py-3 text-sm text-white outline-none focus:border-gold-400/50">
+                <button type="submit" class="rounded-xl bg-gold-400 px-5 py-3 text-sm font-bold text-vault-950 hover:bg-gold-300">＋ Add routine task</button>
+            </form>
+            <div id="routineList" class="space-y-2"></div>
+            <p class="text-[11px] text-slate-500">Routine tasks are saved on this device. Their daily checkmarks reset automatically when the calendar day changes; completed LP remains in your Memory Vault.</p>
+        </section>
+
+        <!-- 3. QUICK SUMMARY STATS -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+            <div class="vault-card rounded-2xl p-4">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Today's LP</div>
+                <div class="flex items-baseline gap-1 mt-1">
+                    <span id="statTodayLp" class="font-display text-2xl sm:text-3xl font-bold text-gold-300 tabular-nums">0</span>
+                    <span class="text-xs text-gold-300/70 font-semibold">LP</span>
+                </div>
+            </div>
+            <div class="vault-card rounded-2xl p-4">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Tasks</div>
+                <div id="statTotalTasks" class="font-display text-2xl sm:text-3xl font-bold text-white mt-1 tabular-nums">0</div>
+            </div>
+            <div class="vault-card rounded-2xl p-4">
+                <div class="text-[11px] uppercase tracking-wider text-emerald-400/90 font-semibold">1 LP (Easy)</div>
+                <div id="statCount1" class="font-display text-2xl sm:text-3xl font-bold text-emerald-300 mt-1 tabular-nums">0</div>
+            </div>
+            <div class="vault-card rounded-2xl p-4">
+                <div class="text-[11px] uppercase tracking-wider text-sky-400/90 font-semibold">2 LP (Normal)</div>
+                <div id="statCount2" class="font-display text-2xl sm:text-3xl font-bold text-sky-300 mt-1 tabular-nums">0</div>
+            </div>
+            <div class="vault-card rounded-2xl p-4 col-span-2 lg:col-span-1">
+                <div class="text-[11px] uppercase tracking-wider text-gold-400/90 font-semibold">3 LP (Hard)</div>
+                <div id="statCount3" class="font-display text-2xl sm:text-3xl font-bold text-gold-300 mt-1 tabular-nums">0</div>
+            </div>
+        </section>
+
+        <!-- 3B. LONG-TERM PROGRESSION -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
+            <div class="vault-card rounded-2xl p-4 sm:p-5">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">This week</div>
+                <div class="flex items-baseline gap-2 mt-1"><span id="statWeekLp" class="font-display text-3xl font-bold text-sky-300 tabular-nums">0</span><span class="text-xs text-slate-400">LP earned</span></div>
+                <p id="statWeekTasks" class="text-xs text-slate-500 mt-1">0 completed tasks</p>
+            </div>
+            <div class="vault-card rounded-2xl p-4 sm:p-5">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">This month</div>
+                <div class="flex items-baseline gap-2 mt-1"><span id="statMonthLp" class="font-display text-3xl font-bold text-purple-300 tabular-nums">0</span><span class="text-xs text-slate-400">LP earned</span></div>
+                <p id="statMonthTasks" class="text-xs text-slate-500 mt-1">0 completed tasks</p>
+            </div>
+            <div class="vault-card rounded-2xl p-4 sm:p-5">
+                <div class="flex items-center justify-between gap-2"><div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Next milestone</div><span id="milestoneLevel" class="text-[10px] font-bold text-gold-300">NEXT</span></div>
+                <div class="flex items-baseline gap-2 mt-1"><span id="milestoneTarget" class="font-display text-3xl font-bold text-gold-300 tabular-nums">10</span><span class="text-xs text-slate-400">total LP</span></div>
+                <div class="h-2 rounded-full bg-vault-800 overflow-hidden mt-2"><div id="milestoneBar" class="h-full rounded-full bg-gradient-to-r from-gold-500 to-amber-300 transition-all duration-700" style="width:0%"></div></div>
+                <p id="milestoneRemaining" class="text-xs text-slate-500 mt-1">10 LP to go</p>
+            </div>
+        </section>
+
+        <!-- 4. DAILY PROGRESS & MEMORY LOG -->
+        <section class="vault-card rounded-3xl p-5 sm:p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-4">
+                <div>
+                    <h2 class="font-display text-xl font-bold text-white flex items-center gap-2">
+                        <span>Memory Vault & Daily Progress</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Every single point you earn is permanently saved and grouped by day — nothing resets.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="filterSelect" class="bg-vault-950 border border-white/10 text-slate-200 text-xs rounded-xl px-3 py-2 outline-none focus:border-gold-400/50">
+                        <option value="all">All LP Tiers</option>
+                        <option value="3">Only 3 LP (Hard)</option>
+                        <option value="2">Only 2 LP (Normal)</option>
+                        <option value="1">Only 1 LP (Easy)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Dynamic History Container -->
+            <div id="historyContainer" class="space-y-6">
+                <!-- Loading State -->
+                <div id="historyLoading" class="py-12 text-center text-slate-400 text-sm">
+                    <div class="inline-flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-gold-400 animate-ping"></span>
+                        Loading your permanent Memory Vault...
+                    </div>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-white/5 pt-5">
+                <div class="rounded-2xl bg-vault-950/60 border border-white/5 p-4">
+                    <h3 class="font-display text-sm font-bold text-white mb-3">Daily Tasks</h3>
+                    <div id="vaultDailyTasks" class="space-y-2 text-xs text-slate-300"></div>
+                </div>
+                <div class="rounded-2xl bg-vault-950/60 border border-white/5 p-4">
+                    <h3 class="font-display text-sm font-bold text-white mb-3">Routine</h3>
+                    <div id="vaultRoutineTasks" class="space-y-2 text-xs text-slate-300"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Subtle Footer -->
+        <footer class="text-center text-xs text-slate-500 pb-4">
+            Laert Game • Personal Progress System • Your LP compounds forever
+        </footer>
+    </div>
+
+    <!-- Application Logic: Firebase Storage + Personalized Offline AI Evaluator -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ------------------------------------------------------------
+        // 1. GLOBAL STATE & CONFIG
+        // ------------------------------------------------------------
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'laert-game-default';
+        const apiKey = ""; // Leave empty for local fallback in preview
+        let auth = null;
+        let db = null;
+        let currentUser = null;
+        let unsubscribeTasks = null;
+        let unsubscribePending = null;
+        let allTasks = [];
+        let pendingTasks = [];
+        let isEvaluating = false;
+        let selectedManualLp = 'auto'; // 'auto', 1, 2, or 3
+        let toastTimer = null;
+        const LOCAL_STORAGE_KEY_VAULT = 'laert_game_vault_tasks_v1';
+        const LOCAL_STORAGE_KEY_PENDING = 'laert_game_pending_tasks_v1';
+        const ROUTINE_KEY = 'laert_game_routine_v1';
+        const ROUTINE_DONE_KEY = 'laert_game_routine_done_v1';
+        let routineTasks = [];
+        let routineDone = {};
+        let routineDateKey = '';
+        let recognition = null;
+
+        function saveLocalBackup() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY_VAULT, JSON.stringify(allTasks));
+                localStorage.setItem(LOCAL_STORAGE_KEY_PENDING, JSON.stringify(pendingTasks));
+            } catch (err) {
+                console.warn('Could not save local backup:', err);
+            }
+        }
+
+        function loadLocalBackup() {
+            try {
+                const savedVault = localStorage.getItem(LOCAL_STORAGE_KEY_VAULT);
+                const savedPending = localStorage.getItem(LOCAL_STORAGE_KEY_PENDING);
+                if (savedVault) {
+                    const parsedVault = JSON.parse(savedVault);
+                    if (Array.isArray(parsedVault)) allTasks = parsedVault;
+                }
+                if (savedPending) {
+                    const parsedPending = JSON.parse(savedPending);
+                    if (Array.isArray(parsedPending)) pendingTasks = parsedPending;
+                }
+            } catch (err) {
+                console.warn('Could not load local backup:', err);
+            }
+        }
+
+        // ------------------------------------------------------------
+        // 2. DOM REFERENCES
+        // ------------------------------------------------------------
+        const els = {
+            syncBadge: document.getElementById('syncBadge'),
+            syncDot: document.getElementById('syncDot'),
+            syncText: document.getElementById('syncText'),
+            totalLpScore: document.getElementById('totalLpScore'),
+            rankLevel: document.getElementById('rankLevel'),
+            rankTitle: document.getElementById('rankTitle'),
+            rankNextText: document.getElementById('rankNextText'),
+            rankProgressBar: document.getElementById('rankProgressBar'),
+            taskForm: document.getElementById('taskForm'),
+            taskInput: document.getElementById('taskInput'),
+            charCount: document.getElementById('charCount'),
+            submitBtn: document.getElementById('submitBtn'),
+            submitBtnText: document.getElementById('submitBtnText'),
+            pendingCountBadge: document.getElementById('pendingCountBadge'),
+            pendingTasksList: document.getElementById('pendingTasksList'),
+            aiStatusLabel: document.getElementById('aiStatusLabel'),
+            aiStatusPing: document.getElementById('aiStatusPing'),
+            aiIdleState: document.getElementById('aiIdleState'),
+            aiThinkingState: document.getElementById('aiThinkingState'),
+            aiResultState: document.getElementById('aiResultState'),
+            aiVerdictBadge: document.getElementById('aiVerdictBadge'),
+            aiDifficultyLabel: document.getElementById('aiDifficultyLabel'),
+            aiReasoningText: document.getElementById('aiReasoningText'),
+            aiEvaluatedTaskName: document.getElementById('aiEvaluatedTaskName'),
+            aiFeedback: document.getElementById('aiFeedback'),
+            aiLearnCount: document.getElementById('aiLearnCount'),
+            aiChatLog: document.getElementById('aiChatLog'),
+            aiChatForm: document.getElementById('aiChatForm'),
+            aiChatInput: document.getElementById('aiChatInput'),
+            statTodayLp: document.getElementById('statTodayLp'),
+            statTotalTasks: document.getElementById('statTotalTasks'),
+            statCount1: document.getElementById('statCount1'),
+            statCount2: document.getElementById('statCount2'),
+            statCount3: document.getElementById('statCount3'),
+            statWeekLp: document.getElementById('statWeekLp'),
+            statWeekTasks: document.getElementById('statWeekTasks'),
+            statMonthLp: document.getElementById('statMonthLp'),
+            statMonthTasks: document.getElementById('statMonthTasks'),
+            milestoneTarget: document.getElementById('milestoneTarget'),
+            milestoneLevel: document.getElementById('milestoneLevel'),
+            milestoneBar: document.getElementById('milestoneBar'),
+            milestoneRemaining: document.getElementById('milestoneRemaining'),
+            filterSelect: document.getElementById('filterSelect'),
+            historyContainer: document.getElementById('historyContainer'),
+            popLayer: document.getElementById('popLayer'),
+            toast: document.getElementById('toast'),
+            toastIcon: document.getElementById('toastIcon'),
+            toastMessage: document.getElementById('toastMessage'),
+            routineForm: document.getElementById('routineForm'),
+            routineInput: document.getElementById('routineInput'),
+            routineList: document.getElementById('routineList'),
+            routineProgress: document.getElementById('routineProgress'),
+            vaultDailyTasks: document.getElementById('vaultDailyTasks'),
+            vaultRoutineTasks: document.getElementById('vaultRoutineTasks'),
+            aiVoiceLanguage: document.getElementById('aiVoiceLanguage'),
+            aiVoiceBtn: document.getElementById('aiVoiceBtn'),
+            aiVoiceStopBtn: document.getElementById('aiVoiceStopBtn'),
+            aiVoiceStatus: document.getElementById('aiVoiceStatus'),
+        };
+
+        // ------------------------------------------------------------
+        // 3. UI & UTILITY HELPERS
+        // ------------------------------------------------------------
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getLocalDateKey(timestamp) {
+            const d = new Date(timestamp || Date.now());
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function formatDateHeading(dateKey) {
+            const todayKey = getLocalDateKey(Date.now());
+            const yesterdayKey = getLocalDateKey(Date.now() - 86400000);
+            if (dateKey === todayKey) return 'Today';
+            if (dateKey === yesterdayKey) return 'Yesterday';
+            const [y, m, d] = dateKey.split('-').map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric'
+            });
+        }
+
+        function formatTime(timestamp) {
+            if (!timestamp) return '';
+            return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function getRankInfo(totalLp) {
+            const ranks = [
+                { level: 1, min: 0, max: 10, title: 'Rookie Spark' },
+                { level: 2, min: 10, max: 25, title: 'Steady Builder' },
+                { level: 3, min: 25, max: 50, title: 'Focus Knight' },
+                { level: 4, min: 50, max: 100, title: 'Vault Striker' },
+                { level: 5, min: 100, max: 200, title: 'LP Champion' },
+                { level: 6, min: 200, max: 500, title: 'Laert Legend' },
+            ];
+            let current = ranks[0];
+            for (const r of ranks) {
+                if (totalLp >= r.min) current = r;
+            }
+            const span = Math.max(1, current.max - current.min);
+            const progress = Math.min(span, Math.max(0, totalLp - current.min));
+            const pct = totalLp >= 500 ? 100 : Math.round((progress / span) * 100);
+            const progressLabel = totalLp >= 500 ? 'MAX RANK' : `${totalLp}/${current.max} LP`;
+            return { level: current.level, title: current.title, pct, progressLabel };
+        }
+
+        function setAiState(state, data = {}) {
+            els.aiIdleState.classList.add('hidden');
+            els.aiThinkingState.classList.add('hidden');
+            els.aiThinkingState.classList.remove('flex');
+            els.aiResultState.classList.add('hidden');
+
+            if (state === 'thinking') {
+                els.aiThinkingState.classList.remove('hidden');
+                els.aiThinkingState.classList.add('flex');
+                els.aiStatusLabel.textContent = 'Analyzing task effort...';
+                els.aiStatusPing.className = 'absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-gold-400 border-2 border-vault-900 animate-ping';
+            } else if (state === 'result') {
+                const lp = Number(data.lp) || 1;
+                els.aiResultState.classList.remove('hidden');
+                els.aiStatusLabel.textContent = 'Evaluation complete';
+                els.aiStatusPing.className = 'absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-vault-900';
+                els.aiVerdictBadge.textContent = `${lp} LP Rating`;
+                els.aiDifficultyLabel.textContent = lp === 3 ? 'Hard Task' : lp === 2 ? 'Normal Task' : 'Easy Task';
+                els.aiReasoningText.textContent = data.reasoning || 'Solid task!';
+                els.aiEvaluatedTaskName.textContent = data.taskName || '';
+                if (data.taskName) {
+                    lastAiEvaluation = { taskName: data.taskName, lp, reasoning: data.reasoning || '' };
+                    els.aiFeedback.classList.remove('hidden');
+                    els.aiFeedback.classList.add('flex');
+                }
+                els.aiVerdictBadge.className = lp === 3
+                    ? 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gold-400/20 text-gold-300 border border-gold-400/35'
+                    : lp === 2
+                        ? 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/35'
+                        : 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35';
+            } else {
+                els.aiIdleState.classList.remove('hidden');
+                els.aiStatusLabel.textContent = 'Ready to analyze your task';
+                els.aiStatusPing.className = 'absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-vault-900';
+            }
+        }
+
+        function showToast(message, icon = '✨') {
+            els.toastIcon.textContent = icon;
+            els.toastMessage.textContent = message;
+            els.toast.classList.remove('translate-y-24', 'opacity-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                els.toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        function triggerCoinPop(lp) {
+            const pop = document.createElement('div');
+            pop.className = 'fixed left-1/2 top-1/3 z-50 coin-pop-active pointer-events-none';
+            pop.innerHTML = `<div class="px-5 py-2.5 rounded-full bg-gradient-to-r from-gold-300 to-amber-500 text-vault-950 font-display font-bold text-xl shadow-[0_0_30px_rgba(250,204,21,0.7)]">+${lp} LP</div>`;
+            els.popLayer.appendChild(pop);
+            setTimeout(() => pop.remove(), 1900);
+        }
+
+        // ------------------------------------------------------------
+        // 4. HIDDEN ALBANIAN -> ENGLISH TRANSLATOR & EVALUATOR
+        // ------------------------------------------------------------
+        /**
+         * Silently translates Albanian text to English using Google Translate's
+         * public gtx endpoint. Never shown in the UI—used strictly for scoring.
+         * Falls back to the original text if the network request fails.
+         */
+        async function translateAlbanianToEnglish(text) {
+            try {
+                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=sq&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+                const res = await fetch(url);
+                if (!res.ok) return text;
+                const data = await res.json();
+                if (Array.isArray(data?.[0])) {
+                    const translated = data[0].map(part => part?.[0] || '').join('').trim();
+                    return translated || text;
+                }
+                return text;
+            } catch (err) {
+                // Silent fallback if translation service is unavailable
+                return text;
+            }
+        }
+
+        // ------------------------------------------------------------
+        // 4. PERSONALIZED LP INTELLIGENCE (offline + learns corrections)
+        // ------------------------------------------------------------
+        const AI_LEARNING_KEY = 'laert_game_ai_learning_v2';
+        let learnedRatings = [];
+        let lastAiEvaluation = null;
+        try {
+            const savedLearning = JSON.parse(localStorage.getItem(AI_LEARNING_KEY) || '[]');
+            if (Array.isArray(savedLearning)) learnedRatings = savedLearning.slice(-150);
+        } catch (_) { learnedRatings = []; }
+
+        function normalizeTask(value) {
+            return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+
+        function taskSimilarity(a, b) {
+            const aa = new Set(normalizeTask(a).split(' ').filter(w => w.length > 2));
+            const bb = new Set(normalizeTask(b).split(' ').filter(w => w.length > 2));
+            if (!aa.size || !bb.size) return 0;
+            const intersection = [...aa].filter(w => bb.has(w)).length;
+            return intersection / (aa.size + bb.size - intersection);
+        }
+
+        function saveLearnedRatings() {
+            try { localStorage.setItem(AI_LEARNING_KEY, JSON.stringify(learnedRatings.slice(-150))); } catch (_) {}
+            if (els.aiLearnCount) els.aiLearnCount.textContent = `${learnedRatings.length} learned example${learnedRatings.length === 1 ? '' : 's'}`;
+        }
+
+        function evaluateTaskLocally(taskText) {
+            const text = normalizeTask(taskText);
+            const tokens = text.split(' ').filter(Boolean);
+            const minutesMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(minutes?|mins?|min|hours?|hrs?|hr|h)\b/);
+            let minutes = null;
+            if (minutesMatch) {
+                minutes = Number(minutesMatch[1]);
+                if (/hour|\bhr\b|\bhrs\b|\bh\b/.test(minutesMatch[2])) minutes *= 60;
+            }
+
+            // A close match to a correction is stronger evidence than generic rules.
+            let bestExample = null, bestSimilarity = 0;
+            for (const example of learnedRatings) {
+                const similarity = taskSimilarity(taskText, example.task);
+                if (normalizeTask(taskText) === normalizeTask(example.task)) { bestExample = example; bestSimilarity = 1; break; }
+                if (similarity > bestSimilarity) { bestSimilarity = similarity; bestExample = example; }
+            }
+            if (bestExample && bestSimilarity >= 0.72) {
+                return { lp: bestExample.lp, reasoning: `I remembered your correction for a similar task (${Math.round(bestSimilarity * 100)}% match), so I followed your personal standard.` , source: 'learned' };
+            }
+
+            const has = (...terms) => terms.some(term => text.includes(term));
+            const routine = has('drink water','water','make bed','brush teeth','wash face','quick message','send email','take vitamins','pi uje','laj dhembet','rregullo krevatin');
+            const learning = has('learn','learning','study','studying','revise','revision','practice','practise','read','reading','python','programming','code','coding','math','mathematics','homework','meso','mesim','studio','studim','lexo','lexim','ushtrime','praktiko','programim','matematike');
+            const substantial = has('complete project','finish project','build an app','build website','prepare for exam','exam preparation','deep clean','entire house','whole house','full workout','intense workout','long run','marathon','research paper','write an essay','final project','provim i rendesishem','projekt i madh','stervitje intensive','pastro gjithe shtepine');
+            const challenging = has('difficult','challenging','complex','advanced','intensive','intense','deep focus','full chapter','multiple chapters','big project','major project','vështir','veshtire','i veshtire','e veshtire','sfidues','intensiv');
+            const quick = has('2 min','2 minutes','3 min','3 minutes','5 min','5 minutes','quickly','very quick','one glass','one message');
+
+            let score = 2;
+            let reasons = [];
+            if (substantial || (challenging && (learning || minutes === null || minutes >= 30)) || (minutes !== null && minutes >= 120)) {
+                score = 3;
+                reasons.push('the task involves substantial difficulty, sustained effort, or a large amount of work');
+            } else if (routine || quick || (minutes !== null && minutes <= 5 && !learning)) {
+                score = 1;
+                reasons.push('it is a brief, routine task requiring little sustained effort');
+            } else {
+                score = 2;
+                if (learning) reasons.push('learning or practising requires active concentration and mental effort');
+                if (minutes !== null && minutes >= 10) reasons.push(`you invested about ${minutes} minutes`);
+                if (!reasons.length) reasons.push('it represents a meaningful, moderate amount of effort');
+            }
+
+            // Time is context, not an automatic score: 20 minutes of learning is 2 LP.
+            if (learning && minutes !== null && minutes >= 10 && minutes < 120 && !substantial && !challenging) {
+                score = 2;
+                reasons = [`${minutes} minutes of focused learning takes real concentration, but is a normal-sized session`];
+            }
+            const label = score === 3 ? 'Hard' : score === 2 ? 'Normal' : 'Easy';
+            return { lp: score, reasoning: `${label} effort: ${reasons.join('; ')}.`, source: 'local' };
+        }
+
+        async function evaluateTaskWithAI(taskText) {
+            // No API key is embedded in this offline version. The personalized evaluator
+            // runs locally, avoiding exposed secrets and unreliable keyword-only scoring.
+            await new Promise(resolve => setTimeout(resolve, 350));
+            return evaluateTaskLocally(taskText);
+        }
+
+        function learnFromCorrection(lp) {
+            if (!lastAiEvaluation) return;
+            const entry = { task: lastAiEvaluation.taskName, lp: Number(lp), updatedAt: Date.now() };
+            learnedRatings = learnedRatings.filter(x => normalizeTask(x.task) !== normalizeTask(entry.task));
+            learnedRatings.push(entry);
+            saveLearnedRatings();
+            const feedback = els.aiFeedback;
+            feedback.classList.add('hidden');
+            addAiChatMessage(`Thanks — I learned that “${entry.task}” should be ${entry.lp} LP. I'll use this as an example when rating similar tasks.`, 'ai');
+            showToast(`AI learned your ${entry.lp} LP correction`, '🧠');
+        }
+
+        function addAiChatMessage(message, who) {
+            const bubble = document.createElement('div');
+            bubble.className = who === 'user'
+                ? 'ml-6 rounded-xl bg-sky-500/15 border border-sky-400/15 p-2.5 text-sky-100'
+                : 'mr-3 rounded-xl bg-slate-800/80 p-2.5 text-slate-300';
+            bubble.textContent = message;
+            els.aiChatLog.appendChild(bubble);
+            els.aiChatLog.scrollTop = els.aiChatLog.scrollHeight;
+        }
+
+        function answerAiChat(message) {
+            const q = normalizeTask(message);
+            if (/(why|reason|how did|explain)/.test(q) && lastAiEvaluation) {
+                return `I rated “${lastAiEvaluation.taskName}” ${lastAiEvaluation.lp} LP because ${lastAiEvaluation.reasoning.toLowerCase()} You can correct me with one of the three buttons above, and I'll remember it.`;
+            }
+            if (/(learn|remember|training|teach|correction)/.test(q)) {
+                return `I learn from your rating corrections. After I rate a task, choose the correct LP under “Teach your AI”; I'll save that example on this device and use it for closely similar tasks. So far I have ${learnedRatings.length} learned examples.`;
+            }
+            if (/(3 lp|three lp|hard|difficult)/.test(q)) {
+                return '3 LP is for genuinely demanding work: a challenging project, intense preparation, a substantial workout, or a task requiring prolonged deep focus. A task is not automatically hard just because it sounds important.';
+            }
+            if (/(1 lp|one lp|easy|quick)/.test(q)) {
+                return '1 LP is for very short, routine actions with little effort, such as making your bed or drinking water. A short but meaningful learning session is not automatically easy.';
+            }
+            if (/(2 lp|two lp|normal|python|study|learn)/.test(q)) {
+                return '2 LP is the standard for meaningful focused work: learning Python for 20 minutes, studying a lesson, practising a skill, or completing normal homework. Effort and challenge matter more than the number of words in the task.';
+            }
+            return 'I can explain LP ratings and learn from your corrections. Tell me what task you mean, how long it took, or which LP rating you think is fair.';
+        }
+
+        // ------------------------------------------------------------
+        // 5. RENDER PENDING TASKS & DASHBOARD MEMORY LOG
+        // ------------------------------------------------------------
+        function renderPendingTasks() {
+            els.pendingCountBadge.textContent = pendingTasks.length;
+
+            if (pendingTasks.length === 0) {
+                els.pendingTasksList.innerHTML = `
+                    <div class="rounded-2xl bg-vault-950/40 border border-dashed border-white/10 p-4 text-center text-xs text-slate-400">
+                        No active tasks yet. Add one above and the AI will automatically rate it <span class="text-gold-300 font-semibold">1–3 LP</span> on its left!
+                    </div>
+                `;
+                return;
+            }
+
+            const existingTaskIds = new Set(
+                [...els.pendingTasksList.querySelectorAll('[data-task-row]')].map(row => row.dataset.taskRow)
+            );
+            const sortedPending = [...pendingTasks].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            els.pendingTasksList.innerHTML = sortedPending.map(task => {
+                const lp = Number(task.lp) || 1;
+                const badgeClass = lp === 3
+                    ? 'bg-gold-400/20 text-gold-300 border-gold-400/40 shadow-[0_0_12px_rgba(250,204,21,0.18)]'
+                    : lp === 2
+                        ? 'bg-sky-500/20 text-sky-300 border-sky-400/35'
+                        : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35';
+                const tierText = lp === 3 ? 'Hard' : lp === 2 ? 'Normal' : 'Easy';
+
+                return `
+                    <div data-task-row="${task.id}" class="active-task-row ${existingTaskIds.has(String(task.id)) ? '' : 'task-entering'} rounded-2xl bg-vault-950/85 border border-white/10 hover:border-gold-400/30 p-3 transition-all flex items-center gap-3">
+                        <!-- AI LP Rating Badge on the LEFT -->
+                        <div class="shrink-0 w-14 h-12 rounded-xl border ${badgeClass} flex flex-col items-center justify-center leading-none">
+                            <span class="font-display text-sm font-bold tabular-nums">${lp} LP</span>
+                            <span class="text-[9px] uppercase tracking-wider font-semibold opacity-80 mt-0.5">${tierText}</span>
+                        </div>
+
+                        <!-- Task Text & AI Reason -->
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-medium text-slate-100 break-words leading-snug">${escapeHtml(task.name)}</p>
+                            <p class="text-[11px] text-slate-400 truncate mt-0.5" title="${escapeHtml(task.reasoning || '')}">${escapeHtml(task.reasoning || 'Rated by AI Helper')}</p>
+                        </div>
+
+                        <!-- Complete / Delete Actions -->
+                        <div class="shrink-0 flex items-center gap-2">
+                            <button
+                                type="button"
+                                data-complete-id="${task.id}"
+                                class="complete-task-btn group w-9 h-9 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border-2 border-rose-500 flex items-center justify-center transition-all duration-200 active:scale-90"
+                                title="Tick to complete task"
+                                aria-label="Mark task complete"
+                            >
+                                <svg class="tick-icon w-5 h-5 text-emerald-300 opacity-0 scale-50 transition-all duration-200" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                </svg>
+                            </button>
+                            <button type="button" data-delete-id="${task.id}" class="delete-task-btn p-2 rounded-xl bg-vault-800/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-white/5 transition-colors" title="Remove task">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Wire Complete checkbox buttons (red square -> green ticked square)
+            els.pendingTasksList.querySelectorAll('.complete-task-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (btn.dataset.completing === 'true') return;
+                    btn.dataset.completing = 'true';
+
+                    // Turn box green and reveal green tick
+                    btn.classList.remove('bg-rose-500/20', 'hover:bg-rose-500/30', 'border-rose-500');
+                    btn.classList.add('bg-emerald-500/25', 'border-emerald-400', 'shadow-[0_0_14px_rgba(16,185,129,0.45)]');
+                    const tick = btn.querySelector('.tick-icon');
+                    if (tick) {
+                        tick.classList.remove('opacity-0', 'scale-50');
+                        tick.classList.add('opacity-100', 'scale-100');
+                    }
+
+                    // Brief pause so you see the green tick animation before saving to Vault
+                    await new Promise(res => setTimeout(res, 260));
+                    await completePendingTask(btn.dataset.completeId);
+                });
+            });
+
+            // Wire Delete buttons
+            els.pendingTasksList.querySelectorAll('.delete-task-btn').forEach(btn => {
+                btn.addEventListener('click', () => deletePendingTask(btn.dataset.deleteId));
+            });
+            renderVaultEndPanels();
+        }
+
+        // ------------------------------------------------------------
+        // DAILY ROUTINE: templates persist; today's completion state resets by date.
+        // ------------------------------------------------------------
+        function loadRoutine() {
+            try {
+                routineTasks = JSON.parse(localStorage.getItem(ROUTINE_KEY) || '[]');
+                if (!Array.isArray(routineTasks)) routineTasks = [];
+                const saved = JSON.parse(localStorage.getItem(ROUTINE_DONE_KEY) || '{}');
+                const today = getLocalDateKey(Date.now());
+                routineDateKey = today;
+                routineDone = saved.date === today && saved.done && typeof saved.done === 'object' ? saved.done : {};
+                localStorage.setItem(ROUTINE_DONE_KEY, JSON.stringify({date: today, done: routineDone}));
+            } catch (e) { routineTasks = []; routineDone = {}; }
+        }
+        function ensureRoutineDay() {
+            const today = getLocalDateKey(Date.now());
+            if (routineDateKey && routineDateKey !== today) { routineDone = {}; routineDateKey = today; saveRoutine(); }
+            else if (!routineDateKey) routineDateKey = today;
+        }
+        function saveRoutine() {
+            routineDateKey = getLocalDateKey(Date.now());
+            localStorage.setItem(ROUTINE_KEY, JSON.stringify(routineTasks));
+            localStorage.setItem(ROUTINE_DONE_KEY, JSON.stringify({date: getLocalDateKey(Date.now()), done: routineDone}));
+        }
+        function renderRoutine() {
+            if (!els.routineList) return;
+            ensureRoutineDay();
+            const doneCount = routineTasks.filter(t => routineDone[t.id]).length;
+            els.routineProgress.textContent = `${doneCount} / ${routineTasks.length} completed today`;
+            if (!routineTasks.length) {
+                els.routineList.innerHTML = '<div class="rounded-xl border border-dashed border-white/10 p-5 text-center text-xs text-slate-500">Your routine is empty. Add the first task above.</div>';
+            } else {
+                els.routineList.innerHTML = routineTasks.map((task, index) => `
+                    <div class="flex items-center gap-2 rounded-xl bg-vault-950/70 border border-white/5 p-3 ${routineDone[task.id] ? 'opacity-60' : ''}">
+                        <input type="checkbox" data-routine-check="${task.id}" ${routineDone[task.id] ? 'checked' : ''} aria-label="Complete ${escapeHtml(task.name)}" class="w-4 h-4 accent-yellow-400">
+                        <span class="min-w-0 flex-1 text-sm ${routineDone[task.id] ? 'line-through text-slate-500' : 'text-slate-200'}">${escapeHtml(task.name)}</span>
+                        <button type="button" data-routine-up="${task.id}" ${index === 0 ? 'disabled' : ''} class="rounded-lg px-2 py-1 text-xs text-slate-300 hover:bg-white/10 disabled:opacity-20" title="Move up">↑</button>
+                        <button type="button" data-routine-down="${task.id}" ${index === routineTasks.length - 1 ? 'disabled' : ''} class="rounded-lg px-2 py-1 text-xs text-slate-300 hover:bg-white/10 disabled:opacity-20" title="Move down">↓</button>
+                        <button type="button" data-routine-delete="${task.id}" class="rounded-lg px-2 py-1 text-xs text-rose-300 hover:bg-rose-500/10" title="Delete">✕</button>
+                    </div>`).join('');
+            }
+            els.routineList.querySelectorAll('[data-routine-check]').forEach(el => el.addEventListener('change', () => toggleRoutineTask(el.dataset.routineCheck, el.checked)));
+            els.routineList.querySelectorAll('[data-routine-up]').forEach(el => el.addEventListener('click', () => moveRoutineTask(el.dataset.routineUp, -1)));
+            els.routineList.querySelectorAll('[data-routine-down]').forEach(el => el.addEventListener('click', () => moveRoutineTask(el.dataset.routineDown, 1)));
+            els.routineList.querySelectorAll('[data-routine-delete]').forEach(el => el.addEventListener('click', () => {
+                routineTasks = routineTasks.filter(t => t.id !== el.dataset.routineDelete);
+                delete routineDone[el.dataset.routineDelete]; saveRoutine(); renderRoutine(); renderVaultEndPanels();
+            }));
+            renderVaultEndPanels();
+        }
+        function moveRoutineTask(id, delta) {
+            const i = routineTasks.findIndex(t => t.id === id), j = i + delta;
+            if (i < 0 || j < 0 || j >= routineTasks.length) return;
+            [routineTasks[i], routineTasks[j]] = [routineTasks[j], routineTasks[i]];
+            saveRoutine(); renderRoutine();
+        }
+        async function toggleRoutineTask(id, checked) {
+            const task = routineTasks.find(t => t.id === id);
+            if (!task) return;
+            if (checked && !routineDone[id]) {
+                try {
+                    const result = evaluateTaskLocally(task.name);
+                    const now = Date.now();
+                    await saveTaskToVault({name: task.name, lp: result.lp, reasoning: `Daily routine task • ${result.reasoning}`, createdAt: now, dateKey: getLocalDateKey(now), isoDate: new Date(now).toISOString(), routineId: id});
+                    routineDone[id] = true;
+                    triggerCoinPop(result.lp);
+                    showToast(`Routine complete: +${result.lp} LP`, '🪙');
+                } catch (e) { showToast('Could not complete routine task.', '⚠️'); }
+            } else if (!checked && routineDone[id]) {
+                // Unchecking reverses today's routine completion and its LP record.
+                const record = allTasks.find(t => t.routineId === id && (t.dateKey || getLocalDateKey(t.createdAt)) === getLocalDateKey(Date.now()));
+                if (record) await deleteVaultTask(record.id);
+                delete routineDone[id];
+                showToast('Routine task unchecked; its LP was removed.', '↩️');
+            }
+            saveRoutine(); renderRoutine(); renderDashboard();
+        }
+        function renderVaultEndPanels() {
+            if (!els.vaultDailyTasks) return;
+            ensureRoutineDay();
+            const today = getLocalDateKey(Date.now());
+            const todayDone = allTasks.filter(t => (t.dateKey || getLocalDateKey(t.createdAt)) === today);
+            const dailyLines = [
+                ...pendingTasks.map(t => ` <div class="flex items-center gap-2"><span class="text-rose-300">□</span><span>${escapeHtml(t.name)}</span></div>`),
+                ...todayDone.map(t => ` <div class="flex items-center gap-2"><span class="text-emerald-300">✓</span><span>${escapeHtml(t.name)}</span><span class="ml-auto text-gold-300">+${Number(t.lp)||1} LP</span></div>`)
+            ];
+            els.vaultDailyTasks.innerHTML = dailyLines.length ? dailyLines.join('') : '<p class="text-slate-500">No daily tasks yet.</p>';
+            els.vaultRoutineTasks.innerHTML = routineTasks.length ? routineTasks.map(t => `<div class="flex items-center gap-2"><span class="${routineDone[t.id] ? 'text-emerald-300' : 'text-slate-500'}">${routineDone[t.id] ? '✓' : '○'}</span><span>${escapeHtml(t.name)}</span></div>`).join('') : '<p class="text-slate-500">No routine tasks added.</p>';
+        }
+
+        // ------------------------------------------------------------
+        // AI HELPER VOICE: Web Speech API, no paid API key.
+        // The browser normally remembers microphone permission for this site.
+        let aiRecognition = null;
+        let aiIsListening = false;
+
+        function speakAiReply(message, lang) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(message);
+            const target = lang || els.aiVoiceLanguage.value;
+            const voices = window.speechSynthesis.getVoices();
+            utterance.voice = voices.find(v => v.lang.toLowerCase() === target.toLowerCase()) || voices.find(v => v.lang.toLowerCase().startsWith(target.slice(0,2))) || null;
+            utterance.lang = target;
+            utterance.rate = 1;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function findTaskMatch(list, phrase) {
+            const q = normalizeTask(phrase).replace(/^(the task|task|detyr[aë]n?|please|pls)\s+/, '').trim();
+            if (!q) return null;
+            return list.find(t => normalizeTask(t.name) === q) || list.find(t => normalizeTask(t.name).includes(q) || q.includes(normalizeTask(t.name))) || null;
+        }
+
+        function getAiVoiceLanguage(text) {
+            return /[ëç]|\b(shto|detyr|sheno|shëno|krye|perfundo|përfundo|zhbej|zhbëj|kthe|anulo|hiq|dua|bëj|bej)\b/i.test(text) ? 'sq-AL' : els.aiVoiceLanguage.value;
+        }
+
+        async function processAiHelperCommand(raw) {
+            const text = String(raw || '').trim();
+            const lang = getAiVoiceLanguage(text);
+            const sq = lang === 'sq-AL';
+            const addPatterns = [
+                /^(?:please\s+)?(?:add|create)\s+(?:a\s+)?task\s*[:,]?\s*(.+)$/i,
+                /^(?:shto|krijo)\s+(?:nj[eë]\s+)?(?:detyr[eë])?\s*[:,]?\s*(.+)$/i,
+                /^(?:dua\s+t[eë]\s+shtoj|dua\s+t[eë]\s+krijoj)\s+(?:nj[eë]\s+)?(?:detyr[eë])?\s*[:,]?\s*(.+)$/i
+            ];
+            for (const pattern of addPatterns) {
+                const m=text.match(pattern);
+                if (m && m[1]?.trim()) {
+                    const name=m[1].trim().replace(/[.!?]+$/,'');
+                    els.taskInput.value=name;
+                    els.charCount.textContent=`${name.length}/220`;
+                    els.taskForm.requestSubmit(els.submitBtn);
+                    return {message:sq?`Shtova detyrën: ${name}.`:`I added the task: ${name}.`,lang};
+                }
+            }
+            const completePatterns=[
+                /^(?:please\s+)?(?:complete|finish|mark|check)\s+(?:the\s+)?(?:task\s+)?(.+?)(?:\s+(?:as\s+)?(?:done|complete|completed))?$/i,
+                /^(?:sheno|shëno|perfundo|përfundo|bej|bëj|kryej)\s+(?:detyr[eë]n?\s+)?(.+?)(?:\s+(?:si\s+)?(?:t[eë]\s+kryer|përfunduar|perfunduar))?$/i
+            ];
+            for (const pattern of completePatterns) {
+                const m=text.match(pattern); if(!m?.[1]) continue;
+                const task=findTaskMatch(pendingTasks,m[1]);
+                if(task){await completePendingTask(task.id);return {message:sq?`E përfundova detyrën ${task.name}.`:`I marked ${task.name} as complete.`,lang};}
+                const routine=findTaskMatch(routineTasks,m[1]);
+                if(routine){await toggleRoutineTask(routine.id,!routineDone[routine.id]);return {message:sq?`Përditësova rutinën ${routine.name}.`:`I updated routine task ${routine.name}.`,lang};}
+                return {message:sq?'Nuk e gjeta atë detyrë aktive.':'I could not find that active task.',lang};
+            }
+            const undoPatterns=[
+                /^(?:please\s+)?(?:undo|revert|uncomplete|restore)\s+(?:the\s+)?(?:task\s+)?(.+)$/i,
+                /^(?:zhbej|zhbëj|kthe|anulo|rikthe)\s+(?:detyr[eë]n?\s+)?(.+)$/i
+            ];
+            for (const pattern of undoPatterns) {
+                const m=text.match(pattern); if(!m?.[1]) continue;
+                const routine=findTaskMatch(routineTasks,m[1]);
+                if(routine&&routineDone[routine.id]){await toggleRoutineTask(routine.id,false);return {message:sq?`Zhbëra përfundimin e rutinës ${routine.name}.`:`I undid today's completion of ${routine.name}.`,lang};}
+                const task=findTaskMatch(allTasks,m[1]);
+                if(task){await undoCompletedTask(task.id);return {message:sq?`Zhbëra ${task.name} dhe e ktheva te detyrat aktive.`:`I undid ${task.name} and restored it to Active Tasks.`,lang};}
+                return {message:sq?'Nuk gjeta detyrën e përfunduar.':'I could not find that completed task.',lang};
+            }
+            return {message:answerAiChat(text),lang};
+        }
+
+        function setAiVoiceListening(active) {
+            aiIsListening=active;
+            els.aiVoiceBtn.classList.toggle('hidden',active);
+            els.aiVoiceStopBtn.classList.toggle('hidden',!active);
+            if(active) els.aiVoiceStatus.textContent='Listening… speak naturally, then pause.';
+        }
+
+        function setupAiHelperVoice() {
+            const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+            if(!SpeechRecognition){els.aiVoiceBtn.disabled=true;els.aiVoiceStatus.textContent='Voice recognition is not supported here. Try the latest Chrome or Edge.';return;}
+            aiRecognition=new SpeechRecognition();
+            aiRecognition.continuous=false;
+            aiRecognition.interimResults=true;
+            aiRecognition.maxAlternatives=5;
+            aiRecognition.onstart=()=>setAiVoiceListening(true);
+            aiRecognition.onresult=async event=>{
+                let interim='',finalText='';
+                for(let i=event.resultIndex;i<event.results.length;i++){if(event.results[i].isFinal)finalText+=event.results[i][0].transcript;else interim+=event.results[i][0].transcript;}
+                if(interim)els.aiVoiceStatus.textContent=`Hearing: ${interim}`;
+                if(!finalText.trim())return;
+                const transcript=finalText.trim();
+                addAiChatMessage(transcript,'user');
+                els.aiVoiceStatus.textContent='AI Helper is thinking…';
+                try{
+                    const result=await processAiHelperCommand(transcript);
+                    addAiChatMessage(result.message,'ai');
+                    els.aiVoiceStatus.textContent='Done. Press the microphone again whenever you want to speak.';
+                    speakAiReply(result.message,result.lang);
+                }catch(error){
+                    const msg='I could not complete that request. Please try again.';
+                    addAiChatMessage(msg,'ai');els.aiVoiceStatus.textContent=msg;speakAiReply(msg,els.aiVoiceLanguage.value);
+                }
+            };
+            aiRecognition.onerror=event=>{
+                const msg={'not-allowed':'Microphone access is blocked. Allow it in your browser site settings.','service-not-allowed':'Browser speech service is blocked.','no-speech':'I did not hear anything. Tap the microphone and try again.','audio-capture':'No microphone was detected.'};
+                els.aiVoiceStatus.textContent=msg[event.error]||`Voice error: ${event.error}. Try again.`;
+            };
+            aiRecognition.onend=()=>{setAiVoiceListening(false);if(!els.aiVoiceStatus.textContent.startsWith('Done')&&!els.aiVoiceStatus.textContent.startsWith('I did not'))els.aiVoiceStatus.textContent='Tap the microphone to speak again.';};
+            els.aiVoiceBtn.addEventListener('click',()=>{
+                if(!aiRecognition||aiIsListening)return;
+                window.speechSynthesis?.cancel();
+                aiRecognition.lang=els.aiVoiceLanguage.value;
+                try{aiRecognition.start();}catch(e){els.aiVoiceStatus.textContent='Voice is starting. Wait a moment and try again.';}
+            });
+            els.aiVoiceStopBtn.addEventListener('click',()=>{if(aiRecognition&&aiIsListening)aiRecognition.stop();});
+        }
+
+        function renderDashboard() {
+            renderPendingTasks();
+            const totalLp = allTasks.reduce((sum, t) => sum + (Number(t.lp) || 0), 0);
+            const todayKey = getLocalDateKey(Date.now());
+            const todayLp = allTasks
+                .filter(t => (t.dateKey || getLocalDateKey(t.createdAt)) === todayKey)
+                .reduce((sum, t) => sum + (Number(t.lp) || 0), 0);
+
+            const count1 = allTasks.filter(t => Number(t.lp) === 1).length;
+            const count2 = allTasks.filter(t => Number(t.lp) === 2).length;
+            const count3 = allTasks.filter(t => Number(t.lp) === 3).length;
+
+            // Update Header Score & Rank
+            els.totalLpScore.textContent = totalLp;
+            const rank = getRankInfo(totalLp);
+            els.rankLevel.textContent = `LVL ${rank.level}`;
+            els.rankTitle.textContent = rank.title;
+            els.rankNextText.textContent = rank.progressLabel;
+            els.rankProgressBar.style.width = `${rank.pct}%`;
+
+            // Update Summary Cards
+            els.statTodayLp.textContent = todayLp;
+            els.statTotalTasks.textContent = allTasks.length;
+            els.statCount1.textContent = count1;
+            els.statCount2.textContent = count2;
+            els.statCount3.textContent = count3;
+
+            // Weekly and monthly progress use local calendar dates.
+            const now = new Date();
+            const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const mondayOffset = (weekStart.getDay() + 6) % 7;
+            weekStart.setDate(weekStart.getDate() - mondayOffset);
+            weekStart.setHours(0, 0, 0, 0);
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            const inRange = (task, start) => {
+                const stamp = Number(task.createdAt) || Date.parse(task.isoDate || '') || 0;
+                return stamp >= start.getTime();
+            };
+            const weekTasks = allTasks.filter(t => inRange(t, weekStart));
+            const monthTasks = allTasks.filter(t => inRange(t, monthStart));
+            const sumLp = list => list.reduce((sum, t) => sum + (Number(t.lp) || 0), 0);
+            els.statWeekLp.textContent = sumLp(weekTasks);
+            els.statWeekTasks.textContent = `${weekTasks.length} completed task${weekTasks.length === 1 ? '' : 's'}`;
+            els.statMonthLp.textContent = sumLp(monthTasks);
+            els.statMonthTasks.textContent = `${monthTasks.length} completed task${monthTasks.length === 1 ? '' : 's'}`;
+
+            // Lifetime milestones never reset: 10, 25, 50, 100, 200, 500, then every 500.
+            const milestones = [10, 25, 50, 100, 200, 500];
+            let nextMilestone = milestones.find(n => totalLp < n);
+            if (!nextMilestone) nextMilestone = (Math.floor(totalLp / 500) + 1) * 500;
+            const previousMilestone = [...milestones, ...Array.from({length: Math.max(0, Math.floor(totalLp / 500) - 1)}, (_, i) => 1000 + i * 500)]
+                .filter(n => n <= totalLp).pop() || 0;
+            const milestoneSpan = Math.max(1, nextMilestone - previousMilestone);
+            const milestonePct = Math.min(100, Math.max(0, ((totalLp - previousMilestone) / milestoneSpan) * 100));
+            els.milestoneTarget.textContent = nextMilestone;
+            els.milestoneLevel.textContent = `LVL ${rank.level}`;
+            els.milestoneBar.style.width = `${milestonePct}%`;
+            els.milestoneRemaining.textContent = `${Math.max(0, nextMilestone - totalLp)} LP to go`;
+
+            // Filter tasks for history display
+            const filterVal = els.filterSelect.value;
+            const filtered = filterVal === 'all'
+                ? allTasks
+                : allTasks.filter(t => String(t.lp) === filterVal);
+
+            // Keep the two Memory Vault summary columns fresh even when history is empty.
+            renderVaultEndPanels();
+
+            // Empty state
+            if (filtered.length === 0) {
+                els.historyContainer.innerHTML = `
+                    <div class="py-12 px-4 text-center rounded-2xl bg-vault-950/50 border border-dashed border-white/10">
+                        <div class="text-3xl mb-2">🪙</div>
+                        <p class="text-slate-200 font-medium text-sm">${allTasks.length === 0 ? 'Your Memory Vault is ready!' : 'No tasks match this LP filter.'}</p>
+                        <p class="text-slate-400 text-xs mt-1">${allTasks.length === 0 ? 'Complete your first task above to earn LP and start compounding your score.' : 'Try switching the filter back to "All LP Tiers".'}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Sort newest first in JS memory (no complex Firestore queries)
+            const sorted = [...filtered].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            // Group by local date key
+            const groups = {};
+            for (const task of sorted) {
+                const dk = task.dateKey || getLocalDateKey(task.createdAt || Date.now());
+                if (!groups[dk]) groups[dk] = [];
+                groups[dk].push(task);
+            }
+
+            const dateKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+            els.historyContainer.innerHTML = dateKeys.map(dk => {
+                const dayTasks = groups[dk];
+                const dayLp = dayTasks.reduce((s, t) => s + (Number(t.lp) || 0), 0);
+
+                const itemsHtml = dayTasks.map(t => {
+                    const lp = Number(t.lp) || 1;
+                    const badgeClass = lp === 3
+                        ? 'bg-gold-400/15 text-gold-300 border-gold-400/35'
+                        : lp === 2
+                            ? 'bg-sky-500/15 text-sky-300 border-sky-400/30'
+                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30';
+                    const tierText = lp === 3 ? 'Hard' : lp === 2 ? 'Normal' : 'Easy';
+
+                    return `
+                        <div class="rounded-2xl bg-vault-950/75 border border-white/5 hover:border-white/10 p-4 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div class="space-y-1.5 min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-medium text-slate-100 text-sm sm:text-base break-words">${escapeHtml(t.name)}</span>
+                                    <span class="text-[11px] text-slate-500 tabular-nums">${formatTime(t.createdAt)}</span>
+                                </div>
+                                <p class="text-xs text-slate-400 leading-relaxed flex items-start gap-1.5">
+                                    <span class="text-sky-400 shrink-0 mt-0.5">🤖</span>
+                                    <span>${escapeHtml(t.reasoning || 'Evaluated by AI Helper.')}</span>
+                                </p>
+                            </div>
+                            <div class="shrink-0 flex items-center gap-2 sm:flex-col sm:items-end">
+                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border ${badgeClass} tabular-nums">
+                                    +${lp} LP
+                                </span>
+                                <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-500">${tierText}</span>
+                                <button
+                                    type="button"
+                                    data-undo-id="${t.id}"
+                                    class="undo-task-btn mt-0.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-vault-800/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-white/5 hover:border-rose-500/30 transition-colors"
+                                    title="Remove LP and return task to Active Tasks"
+                                >
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+                                    </svg>
+                                    Undo
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-display text-sm font-bold text-slate-200 tracking-wide">${formatDateHeading(dk)}</h3>
+                            <span class="text-xs font-semibold text-gold-300 bg-gold-400/10 border border-gold-400/20 px-2.5 py-0.5 rounded-full tabular-nums">
+                                +${dayLp} LP earned
+                            </span>
+                        </div>
+                        <div class="space-y-2.5">
+                            ${itemsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Wire Undo / LP Remover buttons inside Memory Vault
+            els.historyContainer.querySelectorAll('.undo-task-btn').forEach(btn => {
+                btn.addEventListener('click', () => undoCompletedTask(btn.dataset.undoId));
+            });
+            renderVaultEndPanels();
+        }
+
+        // ------------------------------------------------------------
+        // 6. FIREBASE INITIALIZATION & REAL-TIME SYNC
+        // ------------------------------------------------------------
+        async function initVault() {
+            // Load locally persisted LP & tasks immediately so they never reset
+            loadLocalBackup();
+            renderDashboard();
+
+            try {
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Authenticate first (Rule 3: Custom token priority, then anonymous)
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (!user) return;
+                    currentUser = user;
+                    els.syncText.textContent = "Vault Synced";
+                    els.syncDot.className = "w-1.5 h-1.5 rounded-full bg-emerald-400";
+                    subscribeToTasks(user.uid);
+                });
+            } catch (err) {
+                console.error("Vault initialization error:", err);
+                els.syncText.textContent = "Offline Mode";
+                els.syncBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25";
+                els.syncDot.className = "w-1.5 h-1.5 rounded-full bg-amber-400";
+                renderDashboard();
+            }
+        }
+
+        function subscribeToTasks(userId) {
+            if (unsubscribeTasks) unsubscribeTasks();
+            if (unsubscribePending) unsubscribePending();
+
+            // Completed tasks (Permanent Memory Vault)
+            const tasksRef = collection(db, 'artifacts', appId, 'users', userId, 'laert_tasks');
+            unsubscribeTasks = onSnapshot(
+                tasksRef,
+                (snapshot) => {
+                    allTasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderDashboard();
+                },
+                (error) => {
+                    console.error("Vault snapshot error:", error);
+                    showToast("Unable to sync vault right now.", "⚠️");
+                }
+            );
+
+            // Pending tasks queue
+            const pendingRef = collection(db, 'artifacts', appId, 'users', userId, 'laert_pending_tasks');
+            unsubscribePending = onSnapshot(
+                pendingRef,
+                (snapshot) => {
+                    pendingTasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderPendingTasks();
+                },
+                (error) => {
+                    console.error("Pending tasks snapshot error:", error);
+                }
+            );
+        }
+
+        async function savePendingTask(taskData) {
+            if (!currentUser || !db) {
+                pendingTasks.push({ id: `local-pending-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ...taskData });
+                saveLocalBackup();
+                renderPendingTasks();
+                return;
+            }
+            const pendingRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'laert_pending_tasks');
+            await addDoc(pendingRef, taskData);
+        }
+
+        async function deletePendingTask(taskId) {
+            if (!currentUser || !db) {
+                pendingTasks = pendingTasks.filter(t => t.id !== taskId);
+                saveLocalBackup();
+                renderPendingTasks();
+                return;
+            }
+            await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'laert_pending_tasks', taskId));
+        }
+
+        async function saveTaskToVault(taskData) {
+            if (!currentUser || !db) {
+                allTasks.push({ id: `local-vault-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ...taskData });
+                saveLocalBackup();
+                renderDashboard();
+                return;
+            }
+            const tasksRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'laert_tasks');
+            await addDoc(tasksRef, taskData);
+        }
+
+        async function deleteVaultTask(taskId) {
+            if (!currentUser || !db) {
+                allTasks = allTasks.filter(t => t.id !== taskId);
+                saveLocalBackup();
+                renderDashboard();
+                return;
+            }
+            await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'laert_tasks', taskId));
+        }
+
+        async function undoCompletedTask(taskId) {
+            const task = allTasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            const restoredPending = {
+                name: task.name,
+                lp: Number(task.lp) || 1,
+                reasoning: task.reasoning || "Restored from Memory Vault.",
+                createdAt: Date.now(),
+            };
+
+            try {
+                await savePendingTask(restoredPending);
+                await deleteVaultTask(taskId);
+                showToast(`Removed ${restoredPending.lp} LP and restored task to Active Tasks.`, "↩️");
+            } catch (err) {
+                console.error("Error undoing completed task:", err);
+                showToast("Could not undo task. Please try again.", "⚠️");
+            }
+        }
+
+        async function completePendingTask(taskId) {
+            const task = pendingTasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            const activeRow = els.pendingTasksList.querySelector(`[data-task-row="${CSS.escape(String(taskId))}"]`);
+            if (activeRow && !activeRow.classList.contains('task-leaving')) {
+                activeRow.classList.remove('task-entering');
+                activeRow.classList.add('task-leaving');
+                await new Promise(resolve => setTimeout(resolve, 190));
+            }
+
+            const now = Date.now();
+            const record = {
+                name: task.name,
+                lp: Number(task.lp) || 1,
+                reasoning: task.reasoning || "Completed from Active Tasks.",
+                createdAt: now,
+                dateKey: getLocalDateKey(now),
+                isoDate: new Date(now).toISOString(),
+            };
+
+            try {
+                await saveTaskToVault(record);
+                await deletePendingTask(taskId);
+                triggerCoinPop(record.lp);
+                showToast(`+${record.lp} LP permanently added to your vault!`, "🪙");
+            } catch (err) {
+                console.error("Error completing task:", err);
+                showToast("Could not complete task. Please try again.", "⚠️");
+            }
+        }
+
+        // ------------------------------------------------------------
+        // 7. EVENT LISTENERS
+        // ------------------------------------------------------------
+        els.taskInput.addEventListener('input', () => {
+            els.charCount.textContent = `${els.taskInput.value.length}/220`;
+        });
+
+        // Press Enter to submit the task; Shift+Enter keeps its normal newline behavior.
+        els.taskInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
+                if (!isEvaluating) els.taskForm.requestSubmit(els.submitBtn);
+            }
+        });
+
+        // Wire Manual LP Selector buttons (Auto / 1 LP / 2 LP / 3 LP)
+        const manualLpButtons = document.querySelectorAll('.manual-lp-btn');
+        function updateManualLpUI() {
+            manualLpButtons.forEach(btn => {
+                const val = btn.dataset.manualLp;
+                const isActive = String(selectedManualLp) === val;
+                btn.className = 'manual-lp-btn text-xs font-semibold px-3.5 py-1.5 rounded-xl border transition-all ';
+                if (isActive) {
+                    if (val === '1') btn.className += 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50';
+                    else if (val === '2') btn.className += 'bg-sky-500/20 text-sky-300 border-sky-400/50';
+                    else if (val === '3') btn.className += 'bg-gold-400/20 text-gold-300 border-gold-400/50';
+                    else btn.className += 'bg-sky-500/20 text-sky-300 border-sky-400/40';
+                } else {
+                    btn.className += 'bg-vault-800/80 hover:bg-vault-700 text-slate-300 border-white/5';
+                }
+            });
+            if (!isEvaluating) {
+                els.submitBtnText.textContent = 'Add Task';
+            }
+        }
+
+        manualLpButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const val = btn.dataset.manualLp;
+                selectedManualLp = val === 'auto' ? 'auto' : Number(val);
+                updateManualLpUI();
+            });
+        });
+
+        els.filterSelect.addEventListener('change', renderDashboard);
+
+        // AI learning feedback and conversational helper
+        document.querySelectorAll('[data-correct-lp]').forEach(button => {
+            button.addEventListener('click', () => learnFromCorrection(button.dataset.correctLp));
+        });
+        saveLearnedRatings();
+        els.aiChatForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const message = els.aiChatInput.value.trim();
+            if (!message) return;
+            addAiChatMessage(message, 'user');
+            els.aiChatInput.value = '';
+            try {
+                const result = await processAiHelperCommand(message);
+                window.setTimeout(() => addAiChatMessage(result.message, 'ai'), 120);
+            } catch (error) { addAiChatMessage('I could not complete that request. Please try again.', 'ai'); }
+        });
+
+        els.taskForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (isEvaluating) return;
+
+            const taskName = els.taskInput.value.trim();
+            if (!taskName) return;
+
+            isEvaluating = true;
+            els.submitBtn.disabled = true;
+
+            try {
+                let lp, reasoning;
+                if (selectedManualLp !== 'auto') {
+                    // Manual LP selected by user
+                    lp = Number(selectedManualLp);
+                    reasoning = lp === 3
+                        ? 'Manually rated as a Hard (3 LP) task.'
+                        : lp === 2
+                            ? 'Manually rated as a Normal (2 LP) task.'
+                            : 'Manually rated as an Easy (1 LP) task.';
+                } else {
+                    // Auto-rate via Gemini API (or local fallback)
+                    els.submitBtnText.textContent = "AI Helper is rating task...";
+                    setAiState('thinking');
+                    const result = await evaluateTaskWithAI(taskName);
+                    lp = result.lp;
+                    reasoning = result.reasoning;
+                }
+
+                // 2. Save to Active Tasks Queue with its LP rating on the left
+                const now = Date.now();
+                await savePendingTask({
+                    name: taskName,
+                    lp,
+                    reasoning,
+                    createdAt: now,
+                });
+
+                // 3. Update AI Helper card
+                setAiState('result', { lp, reasoning, taskName });
+                showToast(`Task added with a ${lp} LP rating!`, "✨");
+
+                // 4. Clear input
+                els.taskInput.value = "";
+                els.charCount.textContent = "0/220";
+            } catch (err) {
+                console.error("Task evaluation failed:", err);
+                setAiState('idle');
+                showToast("AI Helper had a hiccup. Please try again!", "⚠️");
+            } finally {
+                isEvaluating = false;
+                els.submitBtn.disabled = false;
+                updateManualLpUI();
+            }
+        });
+
+        // Routine and voice controls
+        loadRoutine();
+        renderRoutine();
+        setupAiHelperVoice();
+        window.setInterval(() => { const before = routineDateKey; ensureRoutineDay(); if (before !== routineDateKey) renderRoutine(); }, 60000);
+        els.routineForm.addEventListener('submit', event => {
+            event.preventDefault();
+            const name = els.routineInput.value.trim();
+            if (!name) return;
+            routineTasks.push({id: `routine-${Date.now()}-${Math.random().toString(36).slice(2,7)}`, name});
+            els.routineInput.value = '';
+            saveRoutine(); renderRoutine();
+            showToast('Added to your daily routine.', '＋');
+        });
+
+        // Start the Vault
+        initVault();
+    </script>
+</body>
+</html>
